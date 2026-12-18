@@ -80,7 +80,10 @@ hubbub_error handle_in_caption(hubbub_treebuilder *treebuilder,
 		element_type otype = UNKNOWN;
 		void *node;
 
-		/** \todo fragment case */
+		if (!element_in_scope(treebuilder, CAPTION, true)) {
+			/* fragment case */
+			return HUBBUB_OK;
+		}
 
 		close_implied_end_tags(treebuilder, UNKNOWN);
 

@@ -90,13 +90,13 @@ hubbub_error handle_in_select(hubbub_treebuilder *treebuilder,
 				element_stack_pop_until(treebuilder, 
 						SELECT);
 				reset_insertion_mode(treebuilder);
+
+				if (type != SELECT)
+					err = HUBBUB_REPROCESS;
 			} else {
 				/* fragment case */
 				/** \todo parse error */
 			}
-
-			if (type != SELECT)
-				err = HUBBUB_REPROCESS;
 		} else if (type == SCRIPT) {
 			err = handle_in_head(treebuilder, token);
 		} else {

@@ -33,7 +33,8 @@ typedef enum hubbub_parser_opttype {
 	HUBBUB_PARSER_TREE_HANDLER,
 	HUBBUB_PARSER_DOCUMENT_NODE,
 	HUBBUB_PARSER_ENABLE_SCRIPTING,
-	HUBBUB_PARSER_PAUSE
+	HUBBUB_PARSER_PAUSE,
+	HUBBUB_PARSER_FRAGMENT_CONTEXT
 } hubbub_parser_opttype;
 
 /**
@@ -61,6 +62,15 @@ typedef union hubbub_parser_optparams {
 	bool enable_scripting;		/**< Whether to enable scripting */
 
 	bool pause_parse;		/**< Pause parsing */
+
+	/** Parse a fragment, not a document (HTML 13.4). Set it last, before
+	 * any data: the nodes are then appended to the document node. */
+	struct {
+		const uint8_t *name;	/**< Context element's lower case name */
+		size_t name_len;	/**< Length of name in bytes */
+		hubbub_ns ns;		/**< Context element's namespace */
+		void *form;		/**< The form it is in, or NULL */
+	} fragment_context;
 } hubbub_parser_optparams;
 
 /* Create a hubbub parser */

@@ -43,8 +43,6 @@ hubbub_error handle_in_select_in_table(hubbub_treebuilder *treebuilder,
 					element_in_scope(treebuilder, type,
 							true)) ||
 					token->type == HUBBUB_TOKEN_START_TAG) {
-				/** \todo fragment case */
-
 				element_stack_pop_until(treebuilder, 
 						SELECT);
 				reset_insertion_mode(treebuilder);

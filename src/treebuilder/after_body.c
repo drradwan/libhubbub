@@ -91,9 +91,9 @@ hubbub_error handle_after_body(hubbub_treebuilder *treebuilder,
 				&token->data.tag.name);
 
 		if (type == HTML) {
-			/** \todo fragment case */
 			/** \todo parse error */
-			treebuilder->context.mode = AFTER_AFTER_BODY;
+			if (treebuilder->context.fragment == false)
+				treebuilder->context.mode = AFTER_AFTER_BODY;
 		} else {
 			/** \todo parse error */
 			treebuilder->context.mode = IN_BODY;

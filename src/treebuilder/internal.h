@@ -83,6 +83,12 @@ typedef struct hubbub_treebuilder_context
 					* be foster parented */
 
 	bool frameset_ok;		/**< Whether to process a frameset */
+
+	bool fragment;			/**< Parsing a fragment: entry 0 of the
+					 * stack is the document node */
+	element_type fragment_type;	/**< Type of the context element */
+	hubbub_ns fragment_ns;		/**< Namespace of the context element */
+	bool fragment_template;		/**< It is a template */
 } hubbub_treebuilder_context;
 
 /**
@@ -111,6 +117,7 @@ hubbub_error process_comment_append(hubbub_treebuilder *treebuilder,
 hubbub_error parse_generic_rcdata(hubbub_treebuilder *treebuilder,
 		const hubbub_token *token, bool rcdata);
 
+bool is_fragment_root(hubbub_treebuilder *treebuilder);
 uint32_t element_in_scope(hubbub_treebuilder *treebuilder,
 		element_type type, bool in_table);
 hubbub_error reconstruct_active_formatting_list(

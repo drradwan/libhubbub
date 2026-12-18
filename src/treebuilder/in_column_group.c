@@ -64,7 +64,6 @@ hubbub_error handle_in_column_group(hubbub_treebuilder *treebuilder,
 				&token->data.tag.name);
 
 		if (type == COLGROUP) {
-			/** \todo fragment case */
 			handled = true;
 		} else if (type == COL) {
 			/** \todo parse error */
@@ -74,7 +73,6 @@ hubbub_error handle_in_column_group(hubbub_treebuilder *treebuilder,
 	}
 		break;
 	case HUBBUB_TOKEN_EOF:
-		/** \todo fragment case */
 		err = HUBBUB_REPROCESS;
 		break;
 	}
@@ -83,6 +81,9 @@ hubbub_error handle_in_column_group(hubbub_treebuilder *treebuilder,
 		hubbub_ns ns;
 		element_type otype;
 		void *node;
+
+		if (is_fragment_root(treebuilder))
+			return HUBBUB_OK;
 
 		/* Pop the current node (which will be a colgroup) */
 		element_stack_pop(treebuilder, &ns, &otype, &node);

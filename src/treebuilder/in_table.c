@@ -194,11 +194,13 @@ hubbub_error handle_in_table(hubbub_treebuilder *treebuilder,
 			/** \todo parse error */
 
 			/* This should match "</table>" handling */
-			element_stack_pop_until(treebuilder, TABLE);
+			if (element_in_scope(treebuilder, TABLE, true)) {
+				element_stack_pop_until(treebuilder, TABLE);
 
-			reset_insertion_mode(treebuilder);
+				reset_insertion_mode(treebuilder);
 
-			err = HUBBUB_REPROCESS;
+				err = HUBBUB_REPROCESS;
+			}
 		} else if (!tainted && (type == STYLE || type == SCRIPT)) {
 			err = handle_in_head(treebuilder, token);
 		} else if (!tainted && type == INPUT) {
@@ -215,11 +217,11 @@ hubbub_error handle_in_table(hubbub_treebuilder *treebuilder,
 				&token->data.tag.name);
 
 		if (type == TABLE) {
-			/** \todo fragment case */
+			if (element_in_scope(treebuilder, TABLE, true)) {
+				element_stack_pop_until(treebuilder, TABLE);
 
-			element_stack_pop_until(treebuilder, TABLE);
-
-			reset_insertion_mode(treebuilder);
+				reset_insertion_mode(treebuilder);
+			}
 		} else if (type == BODY || type == CAPTION || type == COL ||
 				type == COLGROUP || type == HTML ||
 				type == TBODY || type == TD || type == TFOOT ||

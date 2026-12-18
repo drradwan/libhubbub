@@ -86,7 +86,8 @@ hubbub_error handle_in_frameset(hubbub_treebuilder *treebuilder,
 					treebuilder->tree_handler->ctx,
 					node);
 
-			if (current_node(treebuilder) != FRAMESET) {
+			if (treebuilder->context.fragment == false &&
+					current_node(treebuilder) != FRAMESET) {
 				treebuilder->context.mode = AFTER_FRAMESET;
 			}
 		} else {

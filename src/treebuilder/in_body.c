@@ -491,6 +491,10 @@ hubbub_error process_html_in_body(hubbub_treebuilder *treebuilder,
 {
 	/** \todo parse error */
 
+	/* A fragment's entry 0 is the document node, which has none */
+	if (treebuilder->context.fragment)
+		return HUBBUB_OK;
+
 	return treebuilder->tree_handler->add_attributes(
 			treebuilder->tree_handler->ctx,
 			treebuilder->context.element_stack[0].node,

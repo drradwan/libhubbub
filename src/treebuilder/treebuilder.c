@@ -9,8 +9,6 @@
 #include <string.h>
 #include <strings.h>
 
-#include <stdio.h>
-
 #include "treebuilder/modes.h"
 #include "treebuilder/internal.h"
 #include "treebuilder/treebuilder.h"
@@ -159,6 +157,138 @@ hubbub_error hubbub_treebuilder_destroy(hubbub_treebuilder *treebuilder)
 }
 
 /**
+ * Set the treebuilder up as the HTML fragment parsing algorithm does
+ *
+ * \param treebuilder  The treebuilder, with its handler and document node set
+ * \param params       The fragment_context member
+ * \return HUBBUB_OK on success, appropriate error otherwise.
+ *
+ * The algorithm (HTML 13.4) appends an html element to a new document, and its
+ * children are the result. Here the document node itself is that element.
+ */
+static hubbub_error begin_fragment(hubbub_treebuilder *treebuilder,
+		hubbub_treebuilder_optparams *params)
+{
+	hubbub_treebuilder_context *c = &treebuilder->context;
+	hubbub_tokeniser_optparams tokparams;
+	hubbub_string name;
+
+	if (treebuilder->tree_handler == NULL || c->document == NULL)
+		return HUBBUB_BADPARM;
+
+	name.ptr = params->fragment_context.name;
+	name.len = params->fragment_context.name_len;
+
+	c->fragment = true;
+	c->fragment_ns = params->fragment_context.ns;
+	c->fragment_type = element_type_from_name(treebuilder, &name);
+	c->fragment_template = c->fragment_ns == HUBBUB_NS_HTML &&
+			hubbub_string_match(name.ptr, name.len,
+					(const uint8_t *) "template",
+					SLEN("template"));
+
+	treebuilder->tree_handler->ref_node(treebuilder->tree_handler->ctx,
+			c->document);
+	c->element_stack[0].ns = HUBBUB_NS_HTML;
+	c->element_stack[0].type = HTML;
+	c->element_stack[0].name = NULL;
+	c->element_stack[0].node = c->document;
+	c->element_stack[0].tainted = false;
+	c->current_node = 0;
+
+	if (params->fragment_context.form != NULL) {
+		treebuilder->tree_handler->ref_node(
+				treebuilder->tree_handler->ctx,
+				params->fragment_context.form);
+		c->form_element = params->fragment_context.form;
+	}
+
+	reset_insertion_mode(treebuilder);
+
+	tokparams.content_model.model = HUBBUB_CONTENT_MODEL_PCDATA;
+	if (c->fragment_ns == HUBBUB_NS_HTML) {
+		switch (c->fragment_type) {
+		case TITLE:
+		case TEXTAREA:
+			tokparams.content_model.model =
+					HUBBUB_CONTENT_MODEL_RCDATA;
+			break;
+		case STYLE:
+		case SCRIPT:
+		case XMP:
+		case IFRAME:
+		case NOEMBED:
+		case NOFRAMES:
+			tokparams.content_model.model =
+					HUBBUB_CONTENT_MODEL_CDATA;
+			break;
+		case NOSCRIPT:
+			if (c->enable_scripting)
+				tokparams.content_model.model =
+						HUBBUB_CONTENT_MODEL_CDATA;
+			break;
+		case PLAINTEXT:
+			tokparams.content_model.model =
+					HUBBUB_CONTENT_MODEL_PLAINTEXT;
+			break;
+		default:
+			break;
+		}
+	}
+
+	return hubbub_tokeniser_setopt(treebuilder->tokeniser,
+			HUBBUB_TOKENISER_CONTENT_MODEL, &tokparams);
+}
+
+/**
+ * Whether the current node is the root of a fragment
+ *
+ * \param treebuilder  The treebuilder instance
+ * \return True iff a fragment is parsed and none of its elements is open
+ */
+bool is_fragment_root(hubbub_treebuilder *treebuilder)
+{
+	return treebuilder->context.fragment &&
+			treebuilder->context.current_node == 0;
+}
+
+/**
+ * Choose the mode for a start tag directly inside a template
+ *
+ * \param treebuilder  The treebuilder instance
+ * \param token        The start tag
+ *
+ * This is the "in template" mode (HTML 13.2.6.4.22) for a template that is
+ * the context of a fragment.
+ */
+static void choose_mode_in_template(hubbub_treebuilder *treebuilder,
+		const hubbub_token *token)
+{
+	switch (element_type_from_name(treebuilder, &token->data.tag.name)) {
+	case CAPTION:
+	case COLGROUP:
+	case TBODY:
+	case TFOOT:
+	case THEAD:
+		treebuilder->context.mode = IN_TABLE;
+		break;
+	case COL:
+		treebuilder->context.mode = IN_COLUMN_GROUP;
+		break;
+	case TR:
+		treebuilder->context.mode = IN_TABLE_BODY;
+		break;
+	case TD:
+	case TH:
+		treebuilder->context.mode = IN_ROW;
+		break;
+	default:
+		treebuilder->context.mode = IN_BODY;
+		break;
+	}
+}
+
+/**
  * Configure a hubbub treebuilder
  *
  * \param treebuilder  The treebuilder instance to configure
@@ -188,6 +318,8 @@ hubbub_error hubbub_treebuilder_setopt(hubbub_treebuilder *treebuilder,
 		treebuilder->context.enable_scripting =
 				params->enable_scripting;
 		break;
+	case HUBBUB_TREEBUILDER_FRAGMENT_CONTEXT:
+		return begin_fragment(treebuilder, params);
 	}
 
 	return HUBBUB_OK;
@@ -211,6 +343,11 @@ hubbub_error hubbub_treebuilder_token_handler(const hubbub_token *token,
 		return HUBBUB_OK;
 
 	assert((signed) treebuilder->context.current_node >= 0);
+
+	if (treebuilder->context.fragment_template &&
+			token->type == HUBBUB_TOKEN_START_TAG &&
+			is_fragment_root(treebuilder))
+		choose_mode_in_template(treebuilder, token);
 
 /* A slightly nasty debugging hook, but very useful */
 #ifdef NDEBUG
@@ -802,22 +939,32 @@ void reset_insertion_mode(hubbub_treebuilder *treebuilder)
 	uint32_t node;
 	element_context *stack = treebuilder->context.element_stack;
 
-	/** \todo fragment parsing algorithm */
+	for (node = treebuilder->context.current_node; ; node--) {
+		/* The context element stands for the root of a fragment */
+		bool last = node == 0;
+		element_type type = stack[node].type;
+		hubbub_ns ns = stack[node].ns;
 
-	for (node = treebuilder->context.current_node; node > 0; node--) {
-		if (stack[node].ns != HUBBUB_NS_HTML) {
-			treebuilder->context.mode = IN_FOREIGN_CONTENT;
-			treebuilder->context.second_mode = IN_BODY;
-			break;
+		if (last) {
+			if (treebuilder->context.fragment == false)
+				return;
+			type = treebuilder->context.fragment_type;
+			ns = treebuilder->context.fragment_ns;
 		}
 
-		switch (stack[node].type) {
+		if (ns != HUBBUB_NS_HTML) {
+			treebuilder->context.mode = IN_FOREIGN_CONTENT;
+			treebuilder->context.second_mode = IN_BODY;
+			return;
+		}
+
+		switch (type) {
 		case SELECT:
-			/* fragment case */
-			break;
+			treebuilder->context.mode = IN_SELECT;
+			return;
 		case TD:
 		case TH:
-			treebuilder->context.mode = IN_CELL;
+			treebuilder->context.mode = last ? IN_BODY : IN_CELL;
 			return;
 		case TR:
 			treebuilder->context.mode = IN_ROW;
@@ -831,24 +978,28 @@ void reset_insertion_mode(hubbub_treebuilder *treebuilder)
 			treebuilder->context.mode = IN_CAPTION;
 			return;
 		case COLGROUP:
-			/* fragment case */
-			break;
+			treebuilder->context.mode = IN_COLUMN_GROUP;
+			return;
 		case TABLE:
 			treebuilder->context.mode = IN_TABLE;
 			return;
 		case HEAD:
-			/* fragment case */
-			break;
+			treebuilder->context.mode = last ? IN_BODY : IN_HEAD;
+			return;
 		case BODY:
 			treebuilder->context.mode = IN_BODY;
 			return;
 		case FRAMESET:
-			/* fragment case */
-			break;
+			treebuilder->context.mode = IN_FRAMESET;
+			return;
 		case HTML:
-			/* fragment case */
-			break;
+			treebuilder->context.mode = BEFORE_HEAD;
+			return;
 		default:
+			if (last) {
+				treebuilder->context.mode = IN_BODY;
+				return;
+			}
 			break;
 		}
 	}

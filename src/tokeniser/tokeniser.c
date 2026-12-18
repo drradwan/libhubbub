@@ -984,11 +984,13 @@ hubbub_error hubbub_tokeniser_handle_close_tag_open(hubbub_tokeniser *tokeniser)
 /*	assert(tokeniser->context.chars.ptr[0] == '<'); */
 /*	assert(tokeniser->context.chars.ptr[1] == '/'); */
 
-	/**\todo fragment case */
-
-	if (tokeniser->content_model == HUBBUB_CONTENT_MODEL_RCDATA ||
+	/* No tag ends the text of a fragment whose context is e.g. a textarea:
+	 * there was no start tag */
+	if (tokeniser->context.last_start_tag_len > 0 &&
+			(tokeniser->content_model ==
+					HUBBUB_CONTENT_MODEL_RCDATA ||
 			tokeniser->content_model ==
-					HUBBUB_CONTENT_MODEL_CDATA) {
+					HUBBUB_CONTENT_MODEL_CDATA)) {
 		uint8_t *start_tag_name =
 			tokeniser->context.last_start_tag_name;
 		size_t start_tag_len =

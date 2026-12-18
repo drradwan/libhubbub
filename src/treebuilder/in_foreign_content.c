@@ -348,6 +348,7 @@ static hubbub_error process_as_in_secondary(hubbub_treebuilder *treebuilder,
 		treebuilder->context.mode = IN_FOREIGN_CONTENT;
 
 	if (treebuilder->context.mode == IN_FOREIGN_CONTENT &&
+			!is_fragment_root(treebuilder) &&
 			!element_in_scope_in_non_html_ns(treebuilder)) {
 		treebuilder->context.mode = treebuilder->context.second_mode;
 	}
@@ -412,6 +413,12 @@ hubbub_error handle_in_foreign_content(hubbub_treebuilder *treebuilder,
 		element_type cur_node = current_node(treebuilder);
 		element_type type = element_type_from_name(treebuilder,
 				&token->data.tag.name);
+
+		if (is_fragment_root(treebuilder)) {
+			/* The "adjusted current node" is the context */
+			cur_node_ns = treebuilder->context.fragment_ns;
+			cur_node = treebuilder->context.fragment_type;
+		}
 
 		if (cur_node_ns == HUBBUB_NS_HTML ||
 			(cur_node_ns == HUBBUB_NS_MATHML &&

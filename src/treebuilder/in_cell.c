@@ -75,7 +75,7 @@ hubbub_error handle_in_cell(hubbub_treebuilder *treebuilder,
 				type == COLGROUP || type == TBODY || 
 				type == TD || type == TFOOT || type == TH || 
 				type == THEAD || type == TR) {
-			/** \todo fragment case */
+			/* never the fragment case: that is "in body" */
 			close_cell(treebuilder);
 			err = HUBBUB_REPROCESS;
 		} else {
