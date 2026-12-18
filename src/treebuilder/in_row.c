@@ -53,7 +53,10 @@ static hubbub_error act_as_if_end_tag_tr(hubbub_treebuilder *treebuilder)
 	element_type otype;
 	void *node;
 
-	/** \todo fragment case */
+	if (!element_in_scope(treebuilder, TR, true)) {
+		/* fragment case */
+		return HUBBUB_OK;
+	}
 
 	table_clear_stack(treebuilder);
 
@@ -139,12 +142,20 @@ hubbub_error handle_in_row(hubbub_treebuilder *treebuilder,
 				&token->data.tag.name);
 
 		if (type == TR) {
-			/* We're done with this token, but act_as_if_end_tag_tr 
-			 * will return HUBBUB_REPROCESS. Therefore, ignore the 
+			/* We're done with this token, but act_as_if_end_tag_tr
+			 * will return HUBBUB_REPROCESS. Therefore, ignore the
 			 * return value. */
 			(void) act_as_if_end_tag_tr(treebuilder);
 		} else if (type == TABLE) {
 			err = act_as_if_end_tag_tr(treebuilder);
+		} else if (type == TBODY || type == TFOOT || type == THEAD) {
+			if (!element_in_scope(treebuilder, type, true)) {
+				/** \todo parse error */
+			} else if (!element_in_scope(treebuilder, TR, true)) {
+				/** \todo parse error */
+			} else {
+				err = act_as_if_end_tag_tr(treebuilder);
+			}
 		} else if (type == BODY || type == CAPTION || type == COL ||
 				type == COLGROUP || type == HTML ||
 				type == TD || type == TH) {
