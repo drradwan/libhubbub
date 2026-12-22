@@ -333,6 +333,8 @@ hubbub_error process_start_tag(hubbub_treebuilder *treebuilder,
 		err = insert_element(treebuilder, &token->data.tag, false);
 		if (err == HUBBUB_OK)
 			treebuilder->context.frameset_ok = false;
+	} else if (type == SOURCE || type == TRACK) {
+		err = insert_element(treebuilder, &token->data.tag, false);
 	} else if (type == HR) {
 		err = process_hr_in_body(treebuilder, token);
 	} else if (type == IMAGE) {
@@ -468,8 +470,8 @@ hubbub_error process_end_tag(hubbub_treebuilder *treebuilder,
 			type == INPUT || type == ISINDEX ||
 			type == NOEMBED || type == NOFRAMES ||
 			type == PARAM || type == SELECT ||
-			type == SPACER || type == TABLE ||
-			type == TEXTAREA || type == WBR ||
+			type == SOURCE || type == SPACER || type == TABLE ||
+			type == TEXTAREA || type == TRACK || type == WBR ||
 			(treebuilder->context.enable_scripting && 
 					type == NOSCRIPT)) {
 		/** \todo parse error */

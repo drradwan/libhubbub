@@ -110,7 +110,9 @@ s,                   S
 script,              SCRIPT
 select,              SELECT
 small,               SMALL
+source,              SOURCE
 spacer,              SPACER
+track,               TRACK
 strike,              STRIKE
 strong,              STRONG
 style,               STYLE
